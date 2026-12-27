@@ -16,4 +16,4 @@
 &nbsp;&nbsp;<a href="https://github.com/hellrunner?tab=repositories">Все репозитории</a>
 </p>
 
-<p align="center"><sub>Город в шапке - год на GitHub: дом это неделя, горящий этаж - день с публичной активностью.</sub></p>
+
