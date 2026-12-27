@@ -154,7 +154,7 @@ def cards():
         i{{font-style:normal;color:#e2413c}} p{{position:absolute;left:62px;top:{194 if small else 242}px;font-size:46px;line-height:56px;color:#c4bab1}}
         #t{{position:absolute;left:62px;bottom:34px;font-size:32px;color:#e2413c}} #t b{{font-weight:400;border:2px solid #8d2b29;padding:3px 16px;margin-right:14px}}</style>
         <div id=s><img src="{uri(im)}"></div><img id=i src="{uri(icons[name])}"><h1><i>{a}</i>{b}</h1><p>{text}</p>
-        {"" if small else "<div id=t>" + "".join(f"<b>{t}</b>" for t in tags) + "</div>"}""", 1760, h, OUT / f"{name}.png")
+        {"" if small else "<div id=t>" + "".join(f"<b>{t}</b>" for t in tags) + "</div>"}""", 1760, h, OUT / f"card_{name}.png")
 
     with ThreadPoolExecutor(5) as pool:
         list(pool.map(one, CARDS))
@@ -247,7 +247,7 @@ def banner():
     im = '<use href="#l"/>'
     drops = [(int(rng.integers(0, 240)), int(rng.integers(0, 260)), int(rng.integers(16, 44))) for _ in range(7)]
     rain = "".join(f"M{a} {b}v{c}" for a, b, c in drops)
-    (OUT / "banner.svg").write_text(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="HLRN">
+    (OUT / "city.svg").write_text(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="HLRN">
 <style>
 .a,.b{{animation:g 6s steps(1) infinite}}.b{{animation-name:k}}
 .r{{animation:r .9s linear infinite}}.q{{animation:r 1.6s linear infinite}}.w{{animation:w 5s steps(1) infinite}}.m{{animation:m 7s ease-in-out infinite}}
