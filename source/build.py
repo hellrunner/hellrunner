@@ -1,8 +1,13 @@
 """Рисует баннер и плашки профиля: python source/build.py   (нужны Pillow, numpy, Google Chrome, Windows-шрифты)"""
 import base64
 import io
+import re
 import subprocess
+import sys
 import tempfile
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -11,15 +16,17 @@ from PIL import Image, ImageDraw
 SRC = Path(__file__).resolve().parent
 OUT = SRC.parent / "assets"
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+USER = "hellrunner"
 S, U = 1536, 15.36                       # иконки в координатах 0..100
 RED, WHITE = (178, 28, 32), (214, 205, 195)
 
-# файл, имя до и после подчёркивания, что делает, метка
+# файл, имя до и после подчёркивания, что делает (две строки), метки, высота, снимок: ширина, сдвиг вправо и вниз, обрезка (x, y, w, h)
 CARDS = [
-    ("autostart", "hlrn_", "autostart", "Показывает, что стартует с Windows, и убирает лишнее", "Rust"),
-    ("gymbro", "", "gymbro", "Тренировки в Telegram, камера сама считает повторы", "JavaScript"),
-    ("scanner", "git_", "vuln_scanner", "Ищет ключи, пароли и уязвимости в репозиториях", "Python"),
-    ("passgen", "hlrn_", "pass_gen", "Генератор паролей, работает прямо в браузере", "Web"),
+    ("autostart", "hlrn_", "autostart", "Показывает, что стартует с Windows,<br>и помогает убрать лишнее", ("Rust", "Windows"), 440, 800, -10, 44, None),
+    ("bluetooth", "hlrn_", "bluetooth", "Честно показывает, что подключено,<br>и чинит сломанное сопряжение", ("Rust", "Windows"), 440, 700, 60, 40, None),
+    ("gymbro", "", "gymbro", "Тренировки в Telegram, камера<br>сама считает повторы", ("JavaScript", "Telegram"), 440, 520, 170, 34, None),
+    ("scanner", "git_", "vuln_scanner", "Ищет ключи, пароли и дыры<br>в репозиториях", ("Python", "ML"), 330, 760, 30, 30, (300, 220, 850, 680)),
+    ("passgen", "hlrn_", "pass_gen", "Генератор паролей<br>прямо в браузере", ("Web",), 330, 700, 60, 30, (320, 20, 560, 780)),
 ]
 
 
@@ -127,56 +134,150 @@ def shot(html, w, h, out):
 
 def cards():
     icons = {"autostart": Image.open(SRC / "icon_autostart.png").convert("RGB"),
+             "bluetooth": Image.open(SRC / "icon_bluetooth.png").convert("RGB"),
              "gymbro": icon(dumbbell), "scanner": icon(sight), "passgen": icon(key)}
-    g = uri(grunge(1760, 260, 9))
-    for name, a, b, text, tag in CARDS:
-        shot(f"""<style>body{{width:1760px;height:260px;background:url({g}),linear-gradient(90deg,#1d0c0c,#111010 38%,#0c0b0b);
-        border:2px solid #3a2a28;border-left:12px solid #721919;display:flex;align-items:center;font-family:Bahnschrift;color:#d0c7bd}}
-        img{{width:190px;margin:0 44px 0 36px;mix-blend-mode:lighten}} b{{font:700 74px Consolas;color:#d0c7bd;display:block;line-height:86px}}
-        i{{font-style:normal;color:#d63e3a}} p{{font-size:46px;margin-top:10px;color:#b3aaa3;white-space:nowrap}}
-        span{{position:absolute;right:44px;top:36px;font-size:36px;color:#d63e3a;border:2px solid #8d2b29;padding:4px 18px}}</style>
-        <img src="{uri(icons[name])}"><div><b><i>{a}</i>{b}</b><p>{text}</p></div><span>{tag}</span>""",
-             1760, 260, OUT / f"{name}.png")
+
+    def one(c):
+        name, a, b, text, tags, h, sw, dx, dy, crop = c
+        im = Image.open(SRC / "shots" / f"{name}.png").convert("RGB")
+        if crop:
+            im = im.crop((crop[0], crop[1], crop[0] + crop[2], crop[1] + crop[3]))
+        small = h < 400
+        g = uri(grunge(1760, h, 12))
+        shot(f"""<style>body{{width:1760px;height:{h}px;overflow:hidden;position:relative;font-family:Bahnschrift;color:#d0c7bd;
+        background:url({g}),radial-gradient(ellipse 760px 520px at 1330px 60%,#6d1616,#0000 72%),linear-gradient(90deg,#1b0b0b,#0d0c0c 45%,#0a0a0a)}}
+        body:after{{content:"";position:absolute;inset:0;border:2px solid #3f2523;border-left:12px solid #9c2222}}
+        #s{{position:absolute;right:{dx}px;top:{dy}px;width:{sw}px;perspective:2200px}}
+        #s img{{width:100%;display:block;border:2px solid #57302d;box-shadow:-30px 30px 70px #000c;transform:rotateY(-14deg) rotateX(5deg) rotate(1.5deg)}}
+        #i{{position:absolute;left:52px;top:{34 if small else 46}px;width:{150 if small else 180}px;mix-blend-mode:lighten}}
+        h1{{position:absolute;left:{222 if small else 256}px;top:{56 if small else 82}px;font:700 {78 if small else 92}px Consolas;letter-spacing:-2px}}
+        i{{font-style:normal;color:#e2413c}} p{{position:absolute;left:62px;top:{194 if small else 242}px;font-size:46px;line-height:56px;color:#c4bab1}}
+        #t{{position:absolute;left:62px;bottom:34px;font-size:32px;color:#e2413c}} #t b{{font-weight:400;border:2px solid #8d2b29;padding:3px 16px;margin-right:14px}}</style>
+        <div id=s><img src="{uri(im)}"></div><img id=i src="{uri(icons[name])}"><h1><i>{a}</i>{b}</h1><p>{text}</p>
+        {"" if small else "<div id=t>" + "".join(f"<b>{t}</b>" for t in tags) + "</div>"}""", 1760, h, OUT / f"{name}.png")
+
+    with ThreadPoolExecutor(5) as pool:
+        list(pool.map(one, CARDS))
+
+
+def year():
+    """Публичный календарь: 53 недели по 7 уровней 0..4."""
+    page = urllib.request.urlopen(f"https://github.com/users/{USER}/contributions", timeout=30).read().decode()
+    days = sorted(re.findall(r'data-date="([\d-]+)"[^>]*?data-level="(\d)"', page))
+    weeks = {}
+    for d, lv in days:
+        d = date.fromisoformat(d)
+        weeks.setdefault(d.toordinal() - d.isoweekday() % 7, []).append(int(lv))
+    return [weeks[k] for k in sorted(weeks)]
+
+
+def moon(bg, cx, cy, r):
+    rng = np.random.default_rng(13)
+    n = 2 * r
+    noise = np.zeros((n, n))
+    for k, amp in ((5, 1), (11, .6), (24, .4), (60, .25), (150, .16)):
+        t = Image.fromarray((rng.random((k, k)) * 255).astype("uint8")).resize((n, n), Image.BICUBIC)
+        noise += np.asarray(t) / 255 * amp
+    noise = (noise - noise.min()) / np.ptp(noise)
+    yy, xx = np.mgrid[0:n, 0:n]
+    rr = np.hypot(xx - r, yy - r) / r
+    v = (0.35 + 0.75 * noise) * (0.72 + 0.4 * rr ** 2)
+    im = np.stack([np.clip(v * c, 0, 255) for c in (142, 20, 22)], -1).astype("uint8")
+    a = np.clip((1 - rr) * r / 2, 0, 1) * np.clip(1.75 - (yy / n) * 1.25, .5, 1)
+    bg.paste(Image.fromarray(im), (cx - r, cy - r), Image.fromarray((a * 255).astype("uint8")))
 
 
 def banner():
-    """SVG: фон и логотип картинками, лёгкий глитч на CSS."""
-    w, h = 1760, 600
-    moon = Image.new("L", (S, S))
-    ring(ImageDraw.Draw(moon), 43, 6, 28, 338, 4)
-    moon = glitch(moon, 5, 9, 4).resize((900, 900), Image.LANCZOS).point(lambda v: v * 0.62)
-    bg = Image.new("RGB", (w, h), (9, 9, 9))
+    """SVG: луна, дождь, логотип и город. Дом - неделя, этаж - день, свет - коммиты."""
+    w, h = 1760, 760
+    cx, cy, r = 880, 330, 300
+    bg = Image.new("RGB", (w, h), (8, 7, 7))
     yy, xx = np.mgrid[0:h, 0:w]
-    glow = np.clip(1 - np.hypot((xx - w / 2) / 800, (yy - h / 2) / 420), 0, 1) ** 1.6 * 105
-    bg.paste((114, 25, 25), (0, 0), Image.fromarray(glow.astype("uint8")))
-    bg.paste((150, 26, 28), ((w - 900) // 2, (h - 900) // 2 + 6), moon)
+    glow = np.clip(1 - np.hypot((xx - cx) / 980, (yy - cy - 90) / 520), 0, 1) ** 1.5 * 190
+    bg.paste((104, 18, 18), (0, 0), Image.fromarray(glow.astype("uint8")))
+    moon(bg, cx, cy, r)
     g = grunge(w, h, 26)
     bg.paste(g, (0, 0), g)
     b = io.BytesIO()
-    bg.save(b, "JPEG", quality=84)
+    bg.save(b, "JPEG", quality=86)
     back = "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
-    logo = uri(Image.open(SRC / "logo.png"))
-    lw, lh = Image.open(SRC / "logo.png").size
-    W = 760
-    H = round(W * lh / lw)
-    x, y = (w - W) // 2, 46
-    im = f'<use href="#l"/>'
+
+    rng = np.random.default_rng(4)
+    far = "M0 760"
+    x = 0
+    while x < w:
+        bw, top = int(rng.integers(34, 90)), int(rng.integers(470, 590))
+        far += f"V{top}H{x + bw}"
+        x += bw
+    far += "V760Z"
+    weeks = year()
+    step = w / len(weeks)
+    body, lit, blink, dark = ["", "", ""], {1: "", 2: "", 3: "", 4: ""}, "", ""
+    for i, days in enumerate(weeks):
+        x0, bw = i * step, step + .5
+        power = sum(days)
+        floors = 7
+        fh = 13
+        top = h - 70 - floors * fh - int(rng.choice([0, 14, 30, 55, 85, 120], p=[.2, .2, .22, .18, .13, .07])) - min(power, 14) * 5
+        tone = i % 2 if rng.random() < .8 else 2
+        body[tone] += f"M{x0:.1f} {h}V{top}H{x0 + bw:.1f}V{h}Z"
+        if rng.random() < .3:
+            ax = x0 + bw * rng.uniform(.25, .75)
+            body[tone] += f"M{ax:.1f} {top}v-{int(rng.integers(14, 40))}h2v40Z"
+        for f in range((h - top - 12) // fh):
+            lv = days[f] if f < len(days) else 0
+            for k in range(3):
+                p = f"M{x0 + 5 + k * 8.8:.1f} {top + 12 + f * fh}h6v7h-6Z"
+                if not lv:
+                    dark += p if rng.random() < .55 else ""
+                else:
+                    if rng.random() < .12:
+                        blink += p
+                    else:
+                        lit[lv] += p
+    colors = {1: "#8f2320", 2: "#c5302b", 3: "#ef4a3c", 4: "#ff8a66"}
+    logo = Image.open(SRC / "logo.png")
+    px = np.asarray(logo).copy()
+    red = px[..., 0].astype(int) - px[..., 1] > 80
+    px[red, :3] = (240, 52, 44)
+    logo = Image.fromarray(px)
+    W = 700
+    H = round(W * logo.height / logo.width)
+    x, y = cx - W // 2, 84
+    im = '<use href="#l"/>'
+    drops = [(int(rng.integers(0, 240)), int(rng.integers(0, 260)), int(rng.integers(16, 44))) for _ in range(7)]
+    rain = "".join(f"M{a} {b}v{c}" for a, b, c in drops)
     (OUT / "banner.svg").write_text(f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" aria-label="HLRN">
 <style>
-.a,.b{{animation:g 7s steps(1) infinite}}.b{{animation-name:k}}
-@keyframes g{{0%,91%,97%,100%{{transform:none}}92%{{transform:translateX(-22px)}}94%{{transform:translateX(14px)}}}}
-@keyframes k{{0%,91%,97%,100%{{transform:none}}92%{{transform:translateX(26px)}}95%{{transform:translateX(-10px)}}}}
-@media (prefers-reduced-motion:reduce){{.a,.b{{animation:none}}}}
+.a,.b{{animation:g 6s steps(1) infinite}}.b{{animation-name:k}}
+.r{{animation:r .9s linear infinite}}.q{{animation:r 1.6s linear infinite}}.w{{animation:w 5s steps(1) infinite}}.m{{animation:m 7s ease-in-out infinite}}
+@keyframes g{{0%,90%,97%,100%{{transform:none}}91%{{transform:translateX(-26px)}}94%{{transform:translateX(16px)}}}}
+@keyframes k{{0%,90%,97%,100%{{transform:none}}91%{{transform:translateX(30px)}}95%{{transform:translateX(-12px)}}}}
+@keyframes r{{to{{transform:translateY(300px)}}}}
+@keyframes w{{0%,40%,46%,80%{{opacity:1}}43%,83%,88%{{opacity:.15}}}}
+@keyframes m{{0%,100%{{opacity:.25}}50%{{opacity:.75}}}}
+@media (prefers-reduced-motion:reduce){{*{{animation:none!important}}}}
 </style>
-<defs><image id="l" href="{logo}" x="{x}" y="{y}" width="{W}" height="{H}"/>
-<clipPath id="c0"><path d="M0 0H{w}V170H0ZM0 196H{w}V318H0ZM0 336H{w}V{h}H0Z"/></clipPath>
-<clipPath id="c1"><path d="M0 170H{w}V196H0Z"/></clipPath><clipPath id="c2"><path d="M0 318H{w}V336H0Z"/></clipPath></defs>
+<defs><image id="l" href="{uri(logo)}" x="{x}" y="{y}" width="{W}" height="{H}"/>
+<radialGradient id="h"><stop offset=".55" stop-color="#c22" stop-opacity=".5"/><stop offset="1" stop-color="#c22" stop-opacity="0"/></radialGradient>
+<linearGradient id="f" x2="0" y2="1"><stop offset="0" stop-color="#1c0b0b"/><stop offset="1" stop-color="#0b0707"/></linearGradient>
+<pattern id="p" width="240" height="300" patternUnits="userSpaceOnUse"><path d="{rain}" stroke="#d0c7bd" stroke-width="1.6" opacity=".34"/></pattern>
+<pattern id="n" width="130" height="300" patternUnits="userSpaceOnUse"><path d="{rain}" stroke="#d0c7bd" opacity=".2"/></pattern>
+<clipPath id="c0"><path d="M0 0H{w}V214H0ZM0 240H{w}V336H0ZM0 352H{w}V{h}H0Z"/></clipPath>
+<clipPath id="c1"><path d="M0 214H{w}V240H0Z"/></clipPath><clipPath id="c2"><path d="M0 336H{w}V352H0Z"/></clipPath></defs>
 <image href="{back}" width="{w}" height="{h}"/>
+<circle class="m" cx="{cx}" cy="{cy}" r="430" fill="url(#h)"/>
+<path d="{far}" fill="#2a0e0e"/>
+<g transform="skewX(-6)"><rect class="q" x="-50" y="-300" width="{w + 200}" height="{h + 300}" fill="url(#n)"/></g>
 <g clip-path="url(#c0)">{im}</g><g class="a"><g clip-path="url(#c1)">{im}</g></g><g class="b"><g clip-path="url(#c2)">{im}</g></g>
+<path d="{body[0]}" fill="#060404"/><path d="{body[1]}" fill="#0b0606"/><path d="{body[2]}" fill="#100808"/><path d="{dark}" fill="#200e0e"/>
+{''.join(f'<path d="{d}" fill="{colors[k]}"/>' for k, d in lit.items() if d)}<path class="w" d="{blink}" fill="#ff6a4d"/>
+<g transform="skewX(-6)"><rect class="r" x="-50" y="-300" width="{w + 200}" height="{h + 300}" fill="url(#p)"/></g>
 </svg>""", "utf8")
 
 
 if __name__ == "__main__":
     OUT.mkdir(exist_ok=True)
     banner()
-    cards()
+    if "--banner" not in sys.argv:
+        cards()
