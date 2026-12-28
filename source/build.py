@@ -24,6 +24,8 @@ RED, WHITE = (178, 28, 32), (214, 205, 195)
 # обрезка только по границам блоков.
 # значок, имя до и после подчёркивания, что делает (две строки), метки, снимки: файл и обрезка (x, y, w, h)
 CARDS = [
+    ("center", "hlrn_", "center", "Ставит весь набор программ<br>после переустановки Windows", ("Rust", "Windows"),
+     [("center", None)]),
     ("autostart", "hlrn_", "autostart", "Показывает, что стартует с Windows,<br>и помогает убрать лишнее", ("Rust", "Windows"),
      [("autostart", None)]),
     ("gamepad", "hlrn_", "ps5_gamepad", "Геймпад PS5 по Bluetooth как<br>проводной: курки, подсветка", ("Python", "Windows", "бета"),
@@ -142,7 +144,8 @@ def shot(html, w, h, out):
 
 
 def cards():
-    icons = {"autostart": Image.open(SRC / "icon_autostart.png").convert("RGB"),
+    icons = {"center": Image.open(SRC / "icon_center.png").convert("RGB"),
+             "autostart": Image.open(SRC / "icon_autostart.png").convert("RGB"),
              "bluetooth": Image.open(SRC / "icon_bluetooth.png").convert("RGB"),
              "gamepad": Image.open(SRC / "icon_gamepad.png").convert("RGB"),
              "gymbro": icon(dumbbell), "scanner": icon(sight), "passgen": icon(key)}
