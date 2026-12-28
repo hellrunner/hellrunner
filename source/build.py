@@ -20,22 +20,22 @@ USER = "hellrunner"
 S, U = 1536, 15.36                       # иконки в координатах 0..100
 RED, WHITE = (178, 28, 32), (214, 205, 195)
 
-# значок, имя до и после подчёркивания, что делает (две строки), метки, высота, размер имени,
-# снимки от дальнего к ближнему: файл, ширина, отступ справа и сверху, обрезка (x, y, w, h), скругление
+# Все плашки по одной сетке: 1760x500, справа поле 810x420 - один снимок или два по 395. Без наклона и наложений,
+# обрезка только по границам блоков.
+# значок, имя до и после подчёркивания, что делает (две строки), метки, снимки: файл и обрезка (x, y, w, h)
 CARDS = [
-    ("autostart", "hlrn_", "autostart", "Показывает, что стартует с Windows,<br>и помогает убрать лишнее", ("Rust", "Windows"), 440, 92,
-     [("autostart", 800, -10, 44, None, 0)]),
-    ("gamepad", "hlrn_", "ps5_gamepad", "Геймпад PS5 по Bluetooth как<br>проводной: тугие курки без кабеля", ("Python", "Windows", "бета"), 600, 80,
-     [("gamepad_home", 750, 34, 30, (0, 0, 980, 582), 0), ("gamepad_sticks", 430, 14, 346, (18, 243, 459, 245), 0)]),
-    ("bluetooth", "hlrn_", "bluetooth", "Честно показывает, что подключено,<br>и чинит сломанное сопряжение", ("Rust", "Windows"), 520, 88,
-     [("bluetooth_add", 420, 26, 30, None, 0), ("bluetooth_devices", 450, 330, 62, None, 0)]),
-    ("gymbro", "", "gymbro", "Тренировки в Telegram: сила,<br>мышцы, награды. Камера сама<br>считает повторы", ("JavaScript", "Telegram"), 620, 92,
-     [("gymbro_force", 310, 686, 60, None, 26), ("gymbro_muscles", 310, 356, 30, (0, 440, 780, 1248), 26),
-      ("gymbro_awards", 310, 26, 60, None, 26)]),
-    ("scanner", "git_", "vuln_scanner", "Ищет ключи, пароли и дыры<br>в репозиториях", ("Python", "ML"), 330, 78,
-     [("scanner", 760, 30, 30, (300, 220, 850, 680), 0)]),
-    ("passgen", "hlrn_", "pass_gen", "Генератор паролей<br>прямо в браузере", ("Web",), 330, 78,
-     [("passgen", 700, 60, 30, (320, 20, 560, 780), 0)]),
+    ("autostart", "hlrn_", "autostart", "Показывает, что стартует с Windows,<br>и помогает убрать лишнее", ("Rust", "Windows"),
+     [("autostart", None)]),
+    ("gamepad", "hlrn_", "ps5_gamepad", "Геймпад PS5 по Bluetooth как<br>проводной: курки, подсветка", ("Python", "Windows", "бета"),
+     [("gamepad", None)]),
+    ("bluetooth", "hlrn_", "bluetooth", "Честно показывает, что подключено,<br>и чинит сломанное сопряжение", ("Rust", "Windows"),
+     [("bluetooth_devices", None), ("bluetooth_add", None)]),
+    ("gymbro", "", "gymbro", "Тренировки в Telegram, камера<br>сама считает повторы", ("JavaScript", "Telegram"),
+     [("gymbro_strength", None), ("gymbro_muscles", None)]),
+    ("scanner", "git_", "vuln_scanner", "Ищет ключи, пароли и дыры<br>в репозиториях", ("Python", "ML"),
+     [("scanner", (311, 384, 830, 430))]),
+    ("passgen", "hlrn_", "pass_gen", "Генератор паролей<br>прямо в браузере", ("Web",),
+     [("passgen", (200, 390, 800, 410))]),
 ]
 
 
@@ -148,27 +148,25 @@ def cards():
              "gymbro": icon(dumbbell), "scanner": icon(sight), "passgen": icon(key)}
 
     def one(c):
-        name, a, b, text, tags, h, size, shots = c
+        name, a, b, text, tags, shots = c
+        w, h = 1760, 500
         pics = ""
-        for file, sw, right, top, crop, rad in shots:
+        for file, crop in shots:
             im = Image.open(SRC / "shots" / f"{file}.png").convert("RGB")
             if crop:
                 im = im.crop((crop[0], crop[1], crop[0] + crop[2], crop[1] + crop[3]))
-            tilt = "" if len(shots) > 1 else "transform:rotateY(-14deg) rotateX(5deg) rotate(1.5deg)"
-            pics += f'<div class=s style="right:{right}px;top:{top}px;width:{sw}px"><img style="border-radius:{rad}px;{tilt}" src="{uri(im)}"></div>'
-        small = h < 400
-        g = uri(grunge(1760, h, 12))
-        shot(f"""<style>body{{width:1760px;height:{h}px;overflow:hidden;position:relative;font-family:Bahnschrift;color:#d0c7bd;
-        background:url({g}),radial-gradient(ellipse 760px 520px at 1330px 60%,#6d1616,#0000 72%),linear-gradient(90deg,#1b0b0b,#0d0c0c 45%,#0a0a0a)}}
+            pics += f'<div><img src="{uri(im)}"></div>'
+        shot(f"""<style>body{{width:{w}px;height:{h}px;overflow:hidden;position:relative;font-family:Bahnschrift;color:#d0c7bd;
+        background:url({uri(grunge(w, h, 10))}),linear-gradient(90deg,#1b0b0b,#0d0c0c 45%,#0b0a0a)}}
         body:after{{content:"";position:absolute;inset:0;border:2px solid #3f2523;border-left:12px solid #9c2222}}
-        .s{{position:absolute;perspective:2200px}}
-        .s img{{width:100%;display:block;border:2px solid #6b3532;box-shadow:-20px 24px 60px #000d}}
-        #i{{position:absolute;left:52px;top:{34 if small else 46}px;width:{150 if small else 180}px;mix-blend-mode:lighten}}
-        h1{{position:absolute;left:{222 if small else 256}px;top:{56 if small else 82}px;font:700 {size}px/1.17 Consolas;letter-spacing:-2px}}
-        i{{font-style:normal;color:#e2413c}} p{{position:absolute;left:62px;top:{194 if small else 242}px;font-size:46px;line-height:56px;color:#c4bab1}}
-        #t{{position:absolute;left:62px;bottom:34px;font-size:32px;color:#e2413c}} #t b{{font-weight:400;border:2px solid #8d2b29;padding:3px 16px;margin-right:14px}}</style>
-        {pics}<img id=i src="{uri(icons[name])}"><h1><i>{a}</i>{b}</h1><p>{text}</p>
-        {"" if small else "<div id=t>" + "".join(f"<b>{t}</b>" for t in tags) + "</div>"}""", 1760, h, OUT / f"{a}{b}.webp")
+        #s{{position:absolute;right:40px;top:40px;width:810px;height:420px;display:flex;gap:20px}}
+        #s div{{flex:1;overflow:hidden;background:#080808;outline:2px solid #57302d}} #s img{{width:100%;display:block}}
+        #i{{position:absolute;left:52px;top:40px;width:160px;mix-blend-mode:lighten}}
+        h1{{position:absolute;left:236px;top:78px;font:700 72px/84px Consolas;letter-spacing:-2px}}
+        i{{font-style:normal;color:#e2413c}} p{{position:absolute;left:62px;top:232px;font-size:42px;line-height:54px;color:#c4bab1}}
+        #t{{position:absolute;left:62px;bottom:40px;font-size:32px;color:#e2413c}} #t b{{display:inline-block;font-weight:400;border:2px solid #8d2b29;padding:3px 16px;margin-right:14px}}</style>
+        <div id=s>{pics}</div><img id=i src="{uri(icons[name])}"><h1><i>{a}</i>{b}</h1><p>{text}</p>
+        <div id=t>{"".join(f"<b>{t}</b>" for t in tags)}</div>""", w, h, OUT / f"{a}{b}.webp")
 
     with ThreadPoolExecutor(6) as pool:
         list(pool.map(one, CARDS))
