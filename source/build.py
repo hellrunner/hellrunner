@@ -32,11 +32,11 @@ CARDS = [
      [("gamepad", None)]),
     ("bluetooth", "hlrn_", "bluetooth", "Честно показывает, что подключено,<br>и чинит сломанное сопряжение", ("Rust", "Windows"),
      [("bluetooth_devices", None), ("bluetooth_add", None)]),
-    ("gymbro", "", "gymbro", "Тренировки в Telegram, камера<br>сама считает повторы", ("JavaScript", "Telegram"),
+    ("gymbro", "", "gymbro", "Тренировки в Telegram, камера<br>сама считает повторы", ("JavaScript", "Telegram", "бета"),
      [("gymbro_strength", None), ("gymbro_muscles", None)]),
     ("scanner", "git_", "vuln_scanner", "Ищет ключи, пароли и дыры<br>в репозиториях", ("Python", "ML"),
      [("scanner", (311, 384, 830, 430))]),
-    ("passgen", "hlrn_", "pass_gen", "Генератор паролей<br>прямо в браузере", ("Web",),
+    ("passgen", "hlrn_", "pass_gen", "Генератор паролей<br>прямо в браузере", ("Web", "задеплоен"),
      [("passgen", (200, 390, 800, 410))]),
 ]
 
